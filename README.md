@@ -30,9 +30,14 @@ The same Go binary serves both the backend API/WebSocket/SMTP and the static fro
 │   ├── mailstore/               # in-memory mail store + expiry cleanup
 │   └── smtp/                    # SMTP receiver
 ├── public/                      # frontend (baked into the image at /app/public)
-│   ├── index.html               # mailbox UI
-│   ├── admin.html               # admin UI
-│   ├── static/app.js            # frontend logic (API/WS, mailbox, themes)
+│   ├── index.html               # mailbox UI (HTML structure only; links hashed assets)
+│   ├── admin.html               # admin UI (HTML structure only; links hashed assets)
+│   ├── static/                  # content-hashed static assets (immutable cache friendly)
+│   │   ├── app.<hash>.js        # mailbox logic (API/WS, mailbox, themes)
+│   │   ├── admin.<hash>.js      # admin logic
+│   │   ├── style.<hash>.css     # mailbox styles
+│   │   ├── admin.<hash>.css     # admin styles
+│   │   └── theme.<hash>.js      # early theme init (avoids flash of wrong theme)
 │   └── js/config.js             # public-safe runtime config (overridable at deploy time)
 ├── config.json                  # default config template (placeholders only)
 ├── .env.example                 # backend environment variable template
@@ -42,7 +47,7 @@ The same Go binary serves both the backend API/WebSocket/SMTP and the static fro
 ```
 
 - **Backend** reads settings from `config.json` and environment variables (env wins). See [Backend configuration](#backend-configuration).
-- **Frontend** is static; it loads `public/js/config.js` as `window.serverConfig` and derives every domain/auth/API/WS URL from it. It calls the Go API on the same origin by default.
+- **Frontend** is static; the HTML pages carry structure only and link content-hashed CSS/JS files under `public/static/`. It loads `public/js/config.js` as `window.serverConfig` and derives every domain/auth/API/WS URL from it. It calls the Go API on the same origin by default.
 - The Docker image copies `public/` to `/app/public` and `config.json` to `/app/config.json`. In production you normally mount your own `/app/config.json` (or rely on env only) and mount a deployment-specific `/app/public/js/config.js` when the site domain differs from the email domain.
 
 ## Quick start
@@ -278,8 +283,8 @@ docker compose up -d --build     # builds the Go server and serves public/ from 
 
 - Point the browser at `http://localhost:8080` (default compose port binding) and adjust `public/js/config.js` (`mailDomain`, `baseUrl`, etc.) for your setup.
 - Backend changes require rebuilding the Go binary/image (`docker compose up -d --build` or run `go run .` with Go 1.22).
-- Frontend API base (`apiPath`), WebSocket endpoint (`wsPath`/`wsUrl`), login/logout URLs (`loginUrl`/`logoutUrl`/paths), email domain (`mailDomain`) and expiry display (`mailExpireMinutes`) are all read from `public/js/config.js`; no URLs or domains are hard-coded in `static/app.js` or the HTML pages.
-- Bump the `?v=` query strings on `js/config.js` / `static/app.js` references when changing those files so proxies/browsers do not keep cached copies (`Cache-Control: immutable` is set for static assets).
+- Frontend API base (`apiPath`), WebSocket endpoint (`wsPath`/`wsUrl`), login/logout URLs (`loginUrl`/`logoutUrl`/paths), email domain (`mailDomain`) and expiry display (`mailExpireMinutes`) are all read from `public/js/config.js`; no URLs or domains are hard-coded in `static/` or the HTML pages.
+- Static JS/CSS/theme assets use content-hashed filenames under `public/static/` (for example `app.<hash>.js`, `style.<hash>.css`, `admin.<hash>.js`). When you edit one, rename it with the new hash and update the reference in `index.html` / `admin.html`; these assets are served with `Cache-Control: immutable`. HTML is served `no-cache`. `public/js/config.js` is intentionally un-hashed so a deployment copy can be mounted at `/app/public/js/config.js`; bump the `?v=` query on its `<script>` tag when its content changes.
 
 ## DNS setup
 

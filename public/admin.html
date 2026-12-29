@@ -6,40 +6,8 @@
 <meta name="color-scheme" content="dark light">
 <title>管理后台 · TempMail</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232563eb'/%3E%3Cpath d='M7 10h18v12H7z' fill='none' stroke='%23fff' stroke-width='2.2'/%3E%3Cpath d='M7 11l9 7 9-7' fill='none' stroke='%23fff' stroke-width='2.2'/%3E%3C/svg%3E">
-<script>(function(){try{var t=localStorage.getItem('pctag:theme');var d=t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme:dark)').matches);document.documentElement.dataset.theme=d?'dark':'light';}catch(e){document.documentElement.dataset.theme='dark';}})();</script>
-<style>
-:root{--bg:#0b0f17;--panel:#111824;--panel-2:#0d141f;--border:#1f2b3d;--text:#e6edf7;--muted:#8b9bb4;--accent:#4d7cfe;--danger:#ff6b6b;--ok:#3ddc97;--chip:#172235;--radius:12px}
-:root[data-theme="light"]{--bg:#f4f6fb;--panel:#fff;--panel-2:#eef2f9;--border:#dfe5ef;--text:#111827;--muted:#64748b;--accent:#2563eb;--chip:#eef2f9}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;min-height:100vh;display:flex;flex-direction:column}
-button,input,textarea{font:inherit;color:inherit}
-a{color:var(--accent)}
-.top{border-bottom:1px solid var(--border)}
-.top-inner{max-width:860px;margin:0 auto;padding:12px 18px;display:flex;align-items:center;justify-content:space-between;gap:10px}
-.brand{font-weight:700;font-size:17px;text-decoration:none;color:var(--text)}
-.btn{display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--border);background:var(--panel);color:var(--text);padding:8px 14px;border-radius:9px;font-size:14px;font-weight:500;min-height:38px;cursor:pointer;text-decoration:none}
-.btn:hover{border-color:var(--accent)}
-.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
-.wrap{width:100%;max-width:860px;margin:0 auto;padding:22px 18px;flex:1}
-.card{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:20px;margin-bottom:16px}
-.hidden{display:none!important}
-.center{min-height:60vh;display:flex;align-items:center;justify-content:center}
-.auth-box{width:min(380px,100%)}
-h1{font-size:18px;margin:0 0 14px}
-h2{font-size:15px;margin:0 0 12px}
-label{display:block;font-size:13px;color:var(--muted);margin:12px 0 5px}
-input[type=text],input[type=password],input[type=number],textarea{width:100%;background:var(--panel-2);border:1px solid var(--border);border-radius:9px;padding:9px 11px;font-size:14px}
-textarea{resize:vertical;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;line-height:1.5}
-input:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:1px}
-.row{display:flex;gap:10px;align-items:center;margin-top:16px;flex-wrap:wrap}
-.err{color:var(--danger);font-size:13px;margin-top:8px}
-.muted{color:var(--muted);font-size:12px}
-#toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,10px);background:var(--text);color:var(--bg);padding:8px 14px;border-radius:8px;font-size:13px;opacity:0;pointer-events:none;transition:.18s;z-index:60}
-#toast.show{opacity:1;transform:translate(-50%,0)}
-#toast.bad{background:var(--danger);color:#fff}
-footer{padding:14px 18px 22px;text-align:center;color:var(--muted);font-size:12px}
-@media (max-width:640px){.wrap{padding:14px 12px}.card{padding:15px}.top-inner{padding:10px 14px}}
-</style>
+<script src="/static/theme.8973a69554.js"></script>
+<link rel="stylesheet" href="/static/admin.2d8f67b778.css">
 </head>
 <body>
 <header class="top">
@@ -106,92 +74,7 @@ footer{padding:14px 18px 22px;text-align:center;color:var(--muted);font-size:12p
 <footer>© <span id="year"></span> TempMail · 管理后台</footer>
 <div id="toast" role="status" aria-live="polite"></div>
 
-<script src="/js/config.js?v=20261230"></script>
-<script>
-(function () {
-  'use strict';
-  var cfg = window.serverConfig || (typeof serverConfig !== 'undefined' && serverConfig ? serverConfig : {});
-  function adminUrl(p) {
-    var base = String(cfg.baseUrl || '').replace(/\/+$/, '');
-    return base + p;
-  }
-  var $ = function (id) { return document.getElementById(id); };
-  var y = $('year'); if (y) y.textContent = String(new Date().getFullYear());
-  function showView(name) {
-    ['login', 'forbidden', 'admin'].forEach(function (v) {
-      $('view-' + v).classList.toggle('hidden', v !== name);
-    });
-    $('logoutBtn').classList.toggle('hidden', name !== 'admin');
-  }
-  var toastTimer = null;
-  function toast(msg, ok) {
-    var t = $('toast');
-    t.textContent = msg;
-    t.className = (ok === false ? 'bad ' : '') + 'show';
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { t.className = ok === false ? 'bad' : ''; }, 2600);
-  }
-  function loadConfig() {
-    fetch(adminUrl('/admin/config'), { cache: 'no-store', credentials: 'same-origin' })
-      .then(function (r) {
-        if (r.status === 401) { showView('login'); return null; }
-        if (r.status === 403) { showView('forbidden'); return null; }
-        if (!r.ok) throw new Error('load failed');
-        return r.json();
-      })
-      .then(function (cfg) {
-        if (!cfg) return;
-        $('mailExpireMinutes').value = cfg.mailExpireMinutes;
-        $('maxMails').value = cfg.maxMails;
-        $('forbiddenPrefixes').value = cfg.forbiddenPrefixes;
-        if (cfg.adminUser !== undefined) {
-          $('adminUser').value = cfg.adminUser;
-          $('tab-account').classList.remove('hidden');
-        }
-        showView('admin');
-      })
-      .catch(function () { toast('加载配置失败', false); });
-  }
-  $('admin-form').addEventListener('submit', function (e) {
-    e.preventDefault();
-    fetch(adminUrl('/admin/config'), {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        maxMails: $('maxMails').value,
-        mailExpireMinutes: $('mailExpireMinutes').value,
-        forbiddenPrefixes: $('forbiddenPrefixes').value,
-        adminUser: $('adminUser').value,
-        adminPassword: $('adminPassword').value
-      })
-    })
-      .then(function (r) { return r.json(); })
-      .then(function (res) {
-        toast(res.message || (res.success ? '已保存' : '保存失败'), !!res.success);
-        if (res.success) $('adminPassword').value = '';
-      })
-      .catch(function () { toast('保存失败', false); });
-  });
-  $('login-form').addEventListener('submit', function (e) {
-    e.preventDefault();
-    var body = new URLSearchParams({ username: $('login-user').value, password: $('login-pass').value });
-    fetch(adminUrl('/admin/login'), { method: 'POST', body: body, redirect: 'manual', credentials: 'same-origin' })
-      .then(function (r) {
-        if (r.type === 'opaqueredirect' || r.status === 302 || r.ok) { loadConfig(); }
-        else {
-          $('login-error').textContent = '用户名或密码错误';
-          $('login-error').classList.remove('hidden');
-        }
-      })
-      .catch(function () {
-        $('login-error').textContent = '登录失败，请重试';
-        $('login-error').classList.remove('hidden');
-      });
-  });
-  $('logoutBtn').addEventListener('click', function () { location.href = adminUrl('/admin/logout'); });
-  loadConfig();
-})();
-</script>
+<script src="/js/config.js?v=20261230a"></script>
+<script src="/static/admin.d178ea2362.js" defer></script>
 </body>
 </html>
