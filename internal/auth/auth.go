@@ -59,6 +59,9 @@ type OAuthConfig struct {
 	RedirectURI   string // e.g. https://mail.example.com/auth/callback
 	PostLogoutURI string // where to redirect after logout (default: BASE_URL or "/")
 	EndSessionURL string // RP-initiated logout endpoint (optional, e.g. https://auth.example.com/logout)
+	AuthorizationPath string // default /api/oidc/authorization (override: OIDC_AUTHORIZATION_PATH)
+	TokenPath         string // default /api/oidc/token (override: OIDC_TOKEN_PATH)
+	UserInfoPath      string // default /api/oidc/userinfo (override: OIDC_USERINFO_PATH)
 }
 
 var oauthCfg OAuthConfig
@@ -69,11 +72,14 @@ func Init() {
 	getEnv := func(key string) string { return getEnvVal(key) }
 
 	oauthCfg = OAuthConfig{
-		IssuerURL:    getEnv("OIDC_ISSUER_URL"),
-		ClientID:     getEnv("OIDC_CLIENT_ID"),
-		ClientSecret: getEnv("OIDC_CLIENT_SECRET"),
-		RedirectURI:  getEnv("OIDC_REDIRECT_URI"),
-		EndSessionURL: getEnv("OIDC_END_SESSION_URL"), // optional RP-initiated logout
+		IssuerURL:         strings.TrimRight(getEnv("OIDC_ISSUER_URL"), "/"),
+		ClientID:          getEnv("OIDC_CLIENT_ID"),
+		ClientSecret:      getEnv("OIDC_CLIENT_SECRET"),
+		RedirectURI:       getEnv("OIDC_REDIRECT_URI"),
+		EndSessionURL:     getEnv("OIDC_END_SESSION_URL"), // optional RP-initiated logout
+		AuthorizationPath: envOrDefault("OIDC_AUTHORIZATION_PATH", "/api/oidc/authorization"),
+		TokenPath:         envOrDefault("OIDC_TOKEN_PATH", "/api/oidc/token"),
+		UserInfoPath:      envOrDefault("OIDC_USERINFO_PATH", "/api/oidc/userinfo"),
 	}
 	// PostLogoutURI: OIDC_POST_LOGOUT_URI → BASE_URL → "/"
 	if v := getEnv("OIDC_POST_LOGOUT_URI"); v != "" {
@@ -162,8 +168,8 @@ func HandleLogin(w http.ResponseWriter, r *http.Request) {
 	}
 
 	authURL := fmt.Sprintf(
-		"%s/api/oidc/authorization?response_type=code&client_id=%s&redirect_uri=%s&scope=%s&state=%s&code_challenge=%s&code_challenge_method=S256",
-		oauthCfg.IssuerURL,
+		"%s?response_type=code&client_id=%s&redirect_uri=%s&scope=%s&state=%s&code_challenge=%s&code_challenge_method=S256",
+		oidcEndpoint(oauthCfg.AuthorizationPath),
 		url.QueryEscape(oauthCfg.ClientID),
 		url.QueryEscape(oauthCfg.RedirectURI),
 		url.QueryEscape("openid profile groups"),
@@ -276,7 +282,7 @@ func exchangeCode(code, verifier string) (*tokenResponse, error) {
 	data.Set("client_id", oauthCfg.ClientID)
 	data.Set("code_verifier", verifier)
 
-	tokenURL := oauthCfg.IssuerURL + "/api/oidc/token"
+	tokenURL := oidcEndpoint(oauthCfg.TokenPath)
 	req, err := http.NewRequestWithContext(context.Background(), http.MethodPost, tokenURL, strings.NewReader(data.Encode()))
 	if err != nil {
 		return nil, err
@@ -334,7 +340,7 @@ func IsInGroup(r *http.Request, group string) bool {
 }
 
 func fetchUserInfo(accessToken string) (*UserInfo, error) {
-	userinfoURL := oauthCfg.IssuerURL + "/api/oidc/userinfo"
+	userinfoURL := oidcEndpoint(oauthCfg.UserInfoPath)
 	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, userinfoURL, nil)
 	if err != nil {
 		return nil, err
@@ -414,6 +420,22 @@ func pkceChallenge(verifier string) string {
 
 func getEnvVal(key string) string {
 	return os.Getenv(key)
+}
+
+func envOrDefault(key, def string) string {
+	if v := getEnvVal(key); v != "" {
+		return v
+	}
+	return def
+}
+
+// oidcEndpoint resolves a provider endpoint: absolute URLs pass through,
+// paths are joined to OIDC_ISSUER_URL (defaults match Authelia's /api/oidc/* layout).
+func oidcEndpoint(path string) string {
+	if strings.HasPrefix(path, "http://") || strings.HasPrefix(path, "https://") {
+		return path
+	}
+	return strings.TrimRight(oauthCfg.IssuerURL, "/") + "/" + strings.TrimLeft(path, "/")
 }
 
 func lookupEnv(key string) (string, bool) {

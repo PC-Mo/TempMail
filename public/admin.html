@@ -106,9 +106,15 @@ footer{padding:14px 18px 22px;text-align:center;color:var(--muted);font-size:12p
 <footer>© <span id="year"></span> TempMail · 管理后台</footer>
 <div id="toast" role="status" aria-live="polite"></div>
 
+<script src="/js/config.js?v=20261230"></script>
 <script>
 (function () {
   'use strict';
+  var cfg = window.serverConfig || (typeof serverConfig !== 'undefined' && serverConfig ? serverConfig : {});
+  function adminUrl(p) {
+    var base = String(cfg.baseUrl || '').replace(/\/+$/, '');
+    return base + p;
+  }
   var $ = function (id) { return document.getElementById(id); };
   var y = $('year'); if (y) y.textContent = String(new Date().getFullYear());
   function showView(name) {
@@ -126,7 +132,7 @@ footer{padding:14px 18px 22px;text-align:center;color:var(--muted);font-size:12p
     toastTimer = setTimeout(function () { t.className = ok === false ? 'bad' : ''; }, 2600);
   }
   function loadConfig() {
-    fetch('/admin/config', { cache: 'no-store', credentials: 'same-origin' })
+    fetch(adminUrl('/admin/config'), { cache: 'no-store', credentials: 'same-origin' })
       .then(function (r) {
         if (r.status === 401) { showView('login'); return null; }
         if (r.status === 403) { showView('forbidden'); return null; }
@@ -148,7 +154,7 @@ footer{padding:14px 18px 22px;text-align:center;color:var(--muted);font-size:12p
   }
   $('admin-form').addEventListener('submit', function (e) {
     e.preventDefault();
-    fetch('/admin/config', {
+    fetch(adminUrl('/admin/config'), {
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
@@ -170,7 +176,7 @@ footer{padding:14px 18px 22px;text-align:center;color:var(--muted);font-size:12p
   $('login-form').addEventListener('submit', function (e) {
     e.preventDefault();
     var body = new URLSearchParams({ username: $('login-user').value, password: $('login-pass').value });
-    fetch('/admin/login', { method: 'POST', body: body, redirect: 'manual', credentials: 'same-origin' })
+    fetch(adminUrl('/admin/login'), { method: 'POST', body: body, redirect: 'manual', credentials: 'same-origin' })
       .then(function (r) {
         if (r.type === 'opaqueredirect' || r.status === 302 || r.ok) { loadConfig(); }
         else {
@@ -183,7 +189,7 @@ footer{padding:14px 18px 22px;text-align:center;color:var(--muted);font-size:12p
         $('login-error').classList.remove('hidden');
       });
   });
-  $('logoutBtn').addEventListener('click', function () { location.href = '/admin/logout'; });
+  $('logoutBtn').addEventListener('click', function () { location.href = adminUrl('/admin/logout'); });
   loadConfig();
 })();
 </script>

@@ -1,11 +1,38 @@
-// 邮箱域名固定为 mail.pctag.cn（网页域名与邮箱域拆分，a-20261228-01）
-// mailExpireMinutes 需与后端 config.json 的 MAIL_EXPIRE_MINUTES 保持一致（前端倒计时用）
-var serverConfig = {
-  domain: "mail.pctag.cn",
-  mailExpireMinutes: 60
+// ============================================================
+// TempMail frontend runtime configuration (public-safe values only)
+// Do NOT put passwords, secrets, or private URLs here.
+//
+// Override at deploy time by replacing this file (for example,
+// bind-mount a deployment copy to /app/public/js/config.js) or
+// edit it before building your own image.
+// ============================================================
+var serverConfig = window.serverConfig = {
+  // Email domain used for generated addresses (e.g. "mail.example.com").
+  // Empty = use the current page hostname.
+  mailDomain: "",
+
+  // Mailbox retention shown by the countdown (minutes).
+  // 0 = fallback 60; keep in sync with backend MAIL_EXPIRE_MINUTES.
+  mailExpireMinutes: 0,
+
+  // Base URL for API / auth / WebSocket when served from another origin
+  // (e.g. "https://mail.example.com"). Empty = same origin as the page.
+  baseUrl: "",
+
+  // Optional absolute URLs (take precedence over baseUrl + path).
+  loginUrl: "",
+  logoutUrl: "",
+  wsUrl: "",
+
+  // Paths used when the absolute URL above is empty.
+  loginPath: "/auth/login",
+  logoutPath: "/auth/logout",
+  apiPath: "/api",
+  wsPath: "/ws"
 };
 
-// 获取邮箱域名
+// Backward-compatible helper (prefer serverConfig.mailDomain in new code).
 function getEmailDomain() {
-  return serverConfig.domain;
+  var cfg = window.serverConfig || {};
+  return String(cfg.mailDomain || cfg.domain || (window.location ? window.location.hostname : ''));
 }

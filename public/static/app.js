@@ -2,7 +2,45 @@
   'use strict';
 
   var cfg = window.serverConfig || {};
-  var DOMAIN = (typeof window.getEmailDomain === 'function' && window.getEmailDomain()) || cfg.domain || 'mail.pctag.cn';
+  // Support legacy config.js that declares `let serverConfig` (not attached to window).
+  if (!window.serverConfig && typeof serverConfig !== 'undefined' && serverConfig) cfg = serverConfig;
+  function cfgStr(v) { return v === undefined || v === null ? '' : String(v); }
+  function trimSlash(s) { return cfgStr(s).replace(/\/+$/, ''); }
+  function isAbsUrl(u) { return /^[a-z][a-z0-9+.-]*:\/\//i.test(cfgStr(u)); }
+  var BASE_URL = trimSlash(cfg.baseUrl);
+  function joinBase(value, fallbackPath) {
+    var v = cfgStr(value) || cfgStr(fallbackPath);
+    if (isAbsUrl(v)) return v;
+    return BASE_URL + (v.charAt(0) === '/' ? v : '/' + v);
+  }
+  function apiUrl(path) {
+    var prefix = cfgStr(cfg.apiPath) || '/api';
+    if (isAbsUrl(prefix)) return trimSlash(prefix) + path;
+    return joinBase(prefix + path, '/api' + path);
+  }
+  function wsBaseUrl() {
+    if (isAbsUrl(BASE_URL)) return trimSlash(BASE_URL).replace(/^https/i, 'wss').replace(/^http/i, 'ws');
+    return (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host;
+  }
+  function wsEndpoint() {
+    var wsPath = cfgStr(cfg.wsPath) || '/ws';
+    var custom = cfgStr(cfg.wsUrl);
+    if (!custom && isAbsUrl(wsPath)) custom = wsPath;
+    if (custom) {
+      if (/^wss?:\/\//i.test(custom)) return custom;
+      if (isAbsUrl(custom)) return custom.replace(/^https/i, 'wss').replace(/^http/i, 'ws');
+      return wsBaseUrl() + (custom.charAt(0) === '/' ? custom : '/' + custom);
+    }
+    return wsBaseUrl() + (wsPath.charAt(0) === '/' ? wsPath : '/' + wsPath);
+  }
+  function logoutUrl() {
+    return joinBase(cfg.logoutUrl, cfgStr(cfg.logoutPath) || '/auth/logout');
+  }
+  var DOMAIN = cfgStr(cfg.mailDomain) || cfgStr(cfg.domain);
+  if (!DOMAIN && typeof window.getEmailDomain === 'function') {
+    try { DOMAIN = cfgStr(window.getEmailDomain()); } catch (e) {}
+  }
+  if (!DOMAIN && window.location) DOMAIN = window.location.hostname;
   var EXPIRE_MIN = Number(cfg.mailExpireMinutes) > 0 ? Number(cfg.mailExpireMinutes) : 60;
   var EXPIRE_MS = EXPIRE_MIN * 60000;
   var MAX_MAILS = 50;
@@ -212,7 +250,7 @@
     fetchingId = myId;
     var btn = el.refreshBtn;
     if (btn) { btn.disabled = true; btn.classList.add('busy'); }
-    fetching = fetch('/api/mails/' + encodeURIComponent(cleanAddr(myId)), { cache: 'no-store', credentials: 'same-origin' })
+    fetching = fetch(apiUrl('/mails/' + encodeURIComponent(cleanAddr(myId))), { cache: 'no-store', credentials: 'same-origin' })
       .then(function (r) {
         if (r.status === 401) { setConn('reconnecting', '未登录'); showToast('登录已过期，请重新登录'); return null; }
         if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -248,7 +286,7 @@
     if (idx < 0) return;
     var myId = mailboxId;
     // Don't rely on stale index after expiry: re-fetch first if this address isn't current server state
-    fetch('/api/mails/' + encodeURIComponent(cleanAddr(myId)), { cache: 'no-store', credentials: 'same-origin' })
+    fetch(apiUrl('/mails/' + encodeURIComponent(cleanAddr(myId))), { cache: 'no-store', credentials: 'same-origin' })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (d) {
         if (!d || !Array.isArray(d.mails)) return null;
@@ -257,7 +295,7 @@
         var serverIdx = raw.findIndex(function (m) { return mailKey(m) === key; });
         applyServerList(raw);
         if (serverIdx < 0) { renderList(); return null; }
-        return fetch('/api/mails/' + encodeURIComponent(cleanAddr(myId)) + '/' + serverIdx, { method: 'DELETE', credentials: 'same-origin' });
+        return fetch(apiUrl('/mails/' + encodeURIComponent(cleanAddr(myId)) + '/' + serverIdx), { method: 'DELETE', credentials: 'same-origin' });
       })
       .then(function (r) {
         if (!r) return;
@@ -290,9 +328,8 @@
   function connectWS() {
     if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
     clearTimeout(reconnectTimer);
-    var proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
     var sock;
-    try { sock = new WebSocket(proto + '//' + location.host + '/ws'); } catch (e) { scheduleReconnect(); return; }
+    try { sock = new WebSocket(wsEndpoint()); } catch (e) { scheduleReconnect(); return; }
     ws = sock;
     ws.onopen = function () {
       if (ws !== sock) return;
@@ -479,7 +516,7 @@
       if (!el.modal.hidden) closeDetail();
       else if (!el.customModal.hidden) closeCustom();
     });
-    if (el.logoutBtn) el.logoutBtn.addEventListener('click', function () { location.href = '/auth/logout'; });
+    if (el.logoutBtn) el.logoutBtn.addEventListener('click', function () { location.href = logoutUrl(); });
     if (el.themeBtn) el.themeBtn.addEventListener('click', toggleTheme);
     document.addEventListener('visibilitychange', function () {
       if (document.visibilityState !== 'visible') return;
@@ -521,7 +558,7 @@
     if (el.themeBtn) el.themeBtn.setAttribute('aria-label', next === 'light' ? '切换到深色主题' : '切换到浅色主题');
   }
   function loadConfig() {
-    fetch('/api/config', { cache: 'no-store', credentials: 'same-origin' })
+    fetch(apiUrl('/config'), { cache: 'no-store', credentials: 'same-origin' })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (c) {
         if (c && c.oidc_enabled && el.logoutBtn) el.logoutBtn.hidden = false;
