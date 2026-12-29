@@ -243,7 +243,7 @@ ADMIN_GROUP=admins
 
 The workflow declares `permissions: contents: read` (least privilege; only the checkout needs the repository token). The frontend is part of the image — `/app/public` is baked by `Dockerfile`, so a push to `main` that changes `public/` automatically produces a new image.
 
-### Deploy on a server (pull image)
+### Run with Docker / Compose
 
 ```bash
 # On the host, in the compose directory:
@@ -267,20 +267,6 @@ Notes:
 
 - **Rebuilding/recreating the container clears all in-memory mailboxes** (and the admin-created runtime config is written back to `/app/config.json`, so mount a writable `config.json` if you use the admin UI). Do not recreate while users are waiting for verification mail.
 - The image contains the frontend at `/app/public` and a default placeholder `/app/config.json`; production usually mounts its own `config.json` and `.env`. To use a different email domain or auth URLs without rebuilding, mount a deployment `config.js` over `/app/public/js/config.js` (see above).
-- **Zero-restart frontend update:** after `docker pull`, you can copy the new static files from the new image into the running container (skipping a read-only mounted `config.js`) and keep in-memory mailboxes:
-
-  ```bash
-  docker pull <your-dockerhub-user>/tempmail:latest
-  docker create --name tempmail-new <your-dockerhub-user>/tempmail:latest
-  docker cp tempmail-new:/app/public/. /tmp/tempmail-public/
-  docker cp /tmp/tempmail-public/index.html  tempmail:/app/public/index.html
-  docker cp /tmp/tempmail-public/admin.html  tempmail:/app/public/admin.html
-  docker cp /tmp/tempmail-public/static      tempmail:/app/public/static
-  # If /app/public/js/config.js is bind-mounted read-only, leave it alone.
-  docker rm tempmail-new
-  ```
-
-  This is a stop-gap for changes that only touch static files; recreate the container at a quiet time to pick up a new backend binary, `Dockerfile` changes, or a new mounted `config.js`.
 
 ## Development
 
